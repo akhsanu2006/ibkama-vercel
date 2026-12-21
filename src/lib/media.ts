@@ -1,10 +1,13 @@
 import "server-only";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { del, put } from "@vercel/blob";
 import { inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 
-export const STORAGE_DIR = path.resolve(process.env.STORAGE_DIR ?? "./storage/uploads");
+export const STORAGE_DIR = path.resolve(/*turbopackIgnore: true*/ process.env.STORAGE_DIR ?? "./storage/uploads");
+export const isBlobEnabled = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+export const isRemotePath = (p: string) => p.startsWith("https://") || p.startsWith("http://");
 
 const IMAGE_MIME: Record<string, string> = {
   "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif",
@@ -74,12 +77,18 @@ export async function saveUpload(file: File, meta: UploadMeta) {
 
   const id = crypto.randomUUID();
   const rel = path.posix.join(new Date().getFullYear().toString(), `${id}${ext}`);
-  const abs = path.join(STORAGE_DIR, rel);
-  await mkdir(path.dirname(abs), { recursive: true });
-  await writeFile(abs, bytes);
+  let storedPath = rel;
+  if (isBlobEnabled()) {
+    const blob = await put(rel, bytes, { access: "public", contentType: file.type });
+    storedPath = blob.url;
+  } else {
+    const abs = path.join(/*turbopackIgnore: true*/ STORAGE_DIR, rel);
+    await mkdir(path.dirname(abs), { recursive: true });
+    await writeFile(abs, bytes);
+  }
 
   await db.insert(schema.media).values({
-    id, kind: meta.kind, path: rel, originalName: file.name.slice(0, 200), mime: file.type, size: file.size,
+    id, kind: meta.kind, path: storedPath, originalName: file.name.slice(0, 200), mime: file.type, size: file.size,
     periodId: meta.periodId ?? null, visibility: meta.visibility ?? "public",
     ownerType: meta.ownerType, ownerId: meta.ownerId, uploadedBy: meta.uploadedBy,
   });
@@ -104,6 +113,9 @@ export async function deleteMedia(ids: (string | null | undefined)[]) {
   const rows = await db.select({ id: schema.media.id, path: schema.media.path }).from(schema.media).where(inArray(schema.media.id, list));
   await db.delete(schema.media).where(inArray(schema.media.id, list));
   await Promise.all(rows.map((r) => {
+    if (isRemotePath(r.path)) {
+      return isBlobEnabled() ? del(r.path).catch(() => {}) : Promise.resolve();
+    }
     const abs = path.resolve(STORAGE_DIR, r.path);
     return abs.startsWith(STORAGE_DIR + path.sep) ? unlink(abs).catch(() => {}) : Promise.resolve();
   }));

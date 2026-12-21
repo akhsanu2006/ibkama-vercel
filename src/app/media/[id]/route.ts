@@ -5,7 +5,7 @@ import path from "node:path";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth/dal";
-import { STORAGE_DIR } from "@/lib/media";
+import { STORAGE_DIR, isRemotePath } from "@/lib/media";
 
 // Penyaji file: media privat/dokumen internal hanya untuk yang login.
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -21,11 +21,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   }
   if (!allowed && !(await getCurrentUser())) return new Response("Tidak ditemukan", { status: 404 });
 
-  const abs = path.resolve(STORAGE_DIR, m.path);
-  if (!abs.startsWith(STORAGE_DIR + path.sep)) return new Response("Tidak valid", { status: 400 });
-  let size: number;
-  try { size = (await stat(abs)).size; } catch { return new Response("File hilang", { status: 404 }); }
-
   const headers: Record<string, string> = {
     "Content-Type": m.mime,
     "Content-Disposition": `${m.kind === "document" ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(m.originalName)}`,
@@ -34,6 +29,30 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     "X-Content-Type-Options": "nosniff",
     "Accept-Ranges": "bytes",
   };
+
+  if (isRemotePath(m.path)) {
+    const upstreamHeaders: Record<string, string> = {};
+    const rangeHeader = req.headers.get("range");
+    if (rangeHeader) upstreamHeaders.range = rangeHeader;
+    const upstream = await fetch(m.path, {
+      method: req.method === "HEAD" ? "HEAD" : "GET",
+      headers: upstreamHeaders,
+      cache: "no-store",
+    });
+    if (!upstream.ok && upstream.status !== 206 && upstream.status !== 416) {
+      return new Response("File hilang", { status: upstream.status === 404 ? 404 : 502 });
+    }
+    const contentRange = upstream.headers.get("content-range");
+    const contentLength = upstream.headers.get("content-length");
+    if (contentRange) headers["Content-Range"] = contentRange;
+    if (contentLength) headers["Content-Length"] = contentLength;
+    return new Response(req.method === "HEAD" ? null : upstream.body, { status: upstream.status, headers });
+  }
+
+  const abs = path.resolve(STORAGE_DIR, m.path);
+  if (!abs.startsWith(STORAGE_DIR + path.sep)) return new Response("Tidak valid", { status: 400 });
+  let size: number;
+  try { size = (await stat(abs)).size; } catch { return new Response("File hilang", { status: 404 }); }
   const body = (start: number, end: number) =>
     req.method === "HEAD" ? null : (Readable.toWeb(createReadStream(abs, { start, end })) as ReadableStream);
 
