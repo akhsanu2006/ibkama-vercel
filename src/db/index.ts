@@ -13,8 +13,10 @@ const client =
   createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN });
 if (process.env.NODE_ENV !== "production") globalForDb.__ibkamaClient = client;
 
-// Pastikan relasi antar-tabel ditegakkan (SQLite mematikannya secara default).
-void client.execute("PRAGMA foreign_keys = ON");
+// Pastikan relasi antar-tabel ditegakkan untuk SQLite lokal (SQLite mematikannya secara default).
+if (url.startsWith("file:")) {
+  void client.execute("PRAGMA foreign_keys = ON").catch(() => {});
+}
 
 export const db = drizzle(client, { schema });
 export { schema };
