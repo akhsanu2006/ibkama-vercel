@@ -1,22 +1,27 @@
-import { createClient } from "@libsql/client";
-import { drizzle } from "drizzle-orm/libsql";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import * as schema from "./schema";
 
-const url = process.env.DATABASE_URL ?? "file:./storage/db/ibkama.db";
+const databaseUrl = process.env.DATABASE_URL;
 
-// Satu koneksi per proses (aman untuk hot reload dev).
-const globalForDb = globalThis as unknown as {
-  __ibkamaClient?: ReturnType<typeof createClient>;
-};
-const client =
-  globalForDb.__ibkamaClient ??
-  createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN });
-if (process.env.NODE_ENV !== "production") globalForDb.__ibkamaClient = client;
-
-// Pastikan relasi antar-tabel ditegakkan untuk SQLite lokal (SQLite mematikannya secara default).
-if (url.startsWith("file:")) {
-  void client.execute("PRAGMA foreign_keys = ON").catch(() => {});
+if (!databaseUrl) {
+  throw new Error("DATABASE_URL belum diatur");
 }
 
-export const db = drizzle(client, { schema });
+const globalForDb = globalThis as unknown as {
+  __ibkamaPool?: Pool;
+};
+
+const pool =
+  globalForDb.__ibkamaPool ??
+  new Pool({
+    connectionString: databaseUrl,
+    max: 10,
+  });
+
+if (process.env.NODE_ENV !== "production") {
+  globalForDb.__ibkamaPool = pool;
+}
+
+export const db = drizzle(pool, { schema });
 export { schema };

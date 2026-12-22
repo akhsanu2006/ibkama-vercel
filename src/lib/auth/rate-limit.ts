@@ -111,14 +111,14 @@ export async function consumeQuota(rules: Rule[]): Promise<boolean> {
   const now = Date.now();
   const taken: string[] = [];
   for (const r of rules) {
-    const res = await db.run(sql`
+    const res = await db.execute(sql`
       INSERT INTO auth_attempts (key, count, window_start, locked_until) VALUES (${r.key}, 1, ${now}, NULL)
       ON CONFLICT(key) DO UPDATE SET
         count = CASE WHEN window_start <= ${now - r.windowMs} THEN 1 ELSE count + 1 END,
         window_start = CASE WHEN window_start <= ${now - r.windowMs} THEN ${now} ELSE window_start END
       WHERE window_start <= ${now - r.windowMs} OR count < ${r.limit}`);
-    if (res.rowsAffected === 0) {
-      for (const k of taken) await db.run(sql`UPDATE auth_attempts SET count = count - 1 WHERE key = ${k} AND count > 0`);
+    if (res.rowCount === 0) {
+      for (const k of taken) await db.execute(sql`UPDATE auth_attempts SET count = count - 1 WHERE key = ${k} AND count > 0`);
       return false;
     }
     taken.push(r.key);

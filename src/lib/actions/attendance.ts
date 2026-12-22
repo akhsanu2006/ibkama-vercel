@@ -169,14 +169,14 @@ export async function checkIn(_prev: FormState, form: FormData): Promise<FormSta
     const ua = ((await headers()).get("user-agent") ?? "").slice(0, 300) || null;
     // INSERT bersyarat (satu pernyataan, atomik): hanya tersimpan bila kode MASIH cocok, presensi MASIH terbuka,
     // dan belum lewat batas waktu — kiriman yang sedang diproses saat QR diganti/ditutup ikut ditolak.
-    const res = await db.run(sql`
+    const res = await db.execute(sql`
       INSERT INTO program_attendances (id, program_id, period_id, participant_id, name, identifier, study_program, cohort,
         signature_media_id, photo_media_id, device_info)
       SELECT ${crypto.randomUUID()}, ${program.id}, ${program.periodId}, ${participant?.id ?? null}, ${parsed.data.name}, ${nim},
         ${parsed.data.studyProgram}, ${parsed.data.cohort}, ${signatureMediaId}, ${photoMediaId}, ${ua}
       WHERE EXISTS (SELECT 1 FROM programs WHERE id = ${program.id} AND attendance_code = ${code} AND attendance_open = 1
         AND (attendance_closes_at IS NULL OR attendance_closes_at > ${Date.now()}))`);
-    if (res.rowsAffected === 0) {
+    if (res.rowCount === 0) {
       await deleteMedia([signatureMediaId, photoMediaId]);
       return { error: DITUTUP };
     }

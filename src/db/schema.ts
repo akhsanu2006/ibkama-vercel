@@ -1,11 +1,14 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   index,
   integer,
-  sqliteTable,
+  jsonb,
+  pgTable,
   text,
+  timestamp,
   uniqueIndex,
-} from "drizzle-orm/sqlite-core";
+} from "drizzle-orm/pg-core";
 
 /**
  * Skema IBKAMA UMY.
@@ -19,18 +22,18 @@ const id = () =>
     .$defaultFn(() => crypto.randomUUID());
 
 const createdAt = () =>
-  integer("created_at", { mode: "timestamp" })
+  timestamp("created_at", { withTimezone: true })
     .notNull()
-    .default(sql`(unixepoch())`);
+    .defaultNow();
 
 const updatedAt = () =>
-  integer("updated_at", { mode: "timestamp" })
+  timestamp("updated_at", { withTimezone: true })
     .notNull()
-    .default(sql`(unixepoch())`)
+    .defaultNow()
     .$onUpdate(() => new Date());
 
 // ---------------------------------------------------------------- ORGANISASI
-export const organization = sqliteTable("organization", {
+export const organization = pgTable("organization", {
   id: text("id").primaryKey().default("main"),
   name: text("name").notNull(),
   shortName: text("short_name").notNull(),
@@ -39,10 +42,9 @@ export const organization = sqliteTable("organization", {
   history: text("history").notNull(),
   vision: text("vision").notNull(),
   /** array string (JSON) */
-  missions: text("missions", { mode: "json" }).$type<string[]>().notNull(),
+  missions: jsonb("missions").$type<string[]>().notNull(),
   goals: text("goals").notNull(),
-  values: text("values", { mode: "json" })
-    .$type<{ title: string; description: string }[]>()
+  values: jsonb("values")  .$type<{ title: string; description: string }[]>()
     .notNull(),
   address: text("address"),
   email: text("email"),
@@ -57,7 +59,7 @@ export const organization = sqliteTable("organization", {
 });
 
 // ------------------------------------------------------------------- PERIODE
-export const periods = sqliteTable(
+export const periods = pgTable(
   "periods",
   {
     id: id(),
@@ -77,7 +79,7 @@ export const periods = sqliteTable(
 );
 
 // ------------------------------------------------------------------ PENGGUNA
-export const users = sqliteTable("users", {
+export const users = pgTable("users", {
   id: id(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
@@ -88,8 +90,8 @@ export const users = sqliteTable("users", {
   /** label jabatan admin: ketua_umum, sekretaris, bendahara, ketua_divisi, sekretaris_divisi */
   adminPosition: text("admin_position"),
   /** override izin granular di masa depan: ["program:delete", ...] */
-  permissions: text("permissions", { mode: "json" }).$type<string[]>(),
-  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  permissions: jsonb("permissions").$type<string[]>(),
+  isActive: boolean("is_active").notNull().default(true),
   /**
    * Versi sesi: ikut disimpan di token login. Dinaikkan saat logout / ganti password →
    * semua token lama akun ini (di perangkat mana pun) otomatis ditolak.
@@ -101,7 +103,7 @@ export const users = sqliteTable("users", {
    */
   periodId: text("period_id").references(() => periods.id, { onDelete: "set null" }),
   memberId: text("member_id"),
-  lastLoginAt: integer("last_login_at", { mode: "timestamp" }),
+  lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -110,7 +112,7 @@ export const users = sqliteTable("users", {
  * Penghitung percobaan gagal (login & verifikasi password lama). Disimpan di DB agar tetap berlaku
  * setelah server restart. key mis. "login-pair:<email>|<ip>", "login-ip:<ip>", "login-email:<email>".
  */
-export const authAttempts = sqliteTable("auth_attempts", {
+export const authAttempts = pgTable("auth_attempts", {
   key: text("key").primaryKey(),
   count: integer("count").notNull().default(0),
   /** awal jendela hitung (ms epoch) */
@@ -120,7 +122,7 @@ export const authAttempts = sqliteTable("auth_attempts", {
 });
 
 // --------------------------------------------------------------------- MEDIA
-export const media = sqliteTable(
+export const media = pgTable(
   "media",
   {
     id: id(),
@@ -145,7 +147,7 @@ export const media = sqliteTable(
 );
 
 // --------------------------------------------------- DIVISI, JABATAN, ANGGOTA
-export const divisions = sqliteTable(
+export const divisions = pgTable(
   "divisions",
   {
     id: id(),
@@ -164,7 +166,7 @@ export const divisions = sqliteTable(
 );
 
 /** Jabatan bersifat global (lookup), dapat ditambah dari dashboard. */
-export const positions = sqliteTable("positions", {
+export const positions = pgTable("positions", {
   id: id(),
   name: text("name").notNull().unique(),
   /** core = inti, division_head, division_secretary, staff */
@@ -174,7 +176,7 @@ export const positions = sqliteTable("positions", {
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
-export const members = sqliteTable(
+export const members = pgTable(
   "members",
   {
     id: id(),
@@ -192,7 +194,7 @@ export const members = sqliteTable(
     status: text("status", { enum: ["active", "inactive"] })
       .notNull()
       .default("active"),
-    isPublic: integer("is_public", { mode: "boolean" }).notNull().default(true),
+    isPublic: boolean("is_public").notNull().default(true),
     // --- kolom PRIVAT (hanya admin)
     studentId: text("student_id"),
     email: text("email"),
@@ -209,7 +211,7 @@ export const members = sqliteTable(
 );
 
 // ------------------------------------------------------------ PROGRAM KERJA
-export const programs = sqliteTable(
+export const programs = pgTable(
   "programs",
   {
     id: id(),
@@ -242,17 +244,17 @@ export const programs = sqliteTable(
     documentUrl: text("document_url"),
     documentationMediaId: text("documentation_media_id").references(() => media.id),
     documentationUrl: text("documentation_url"),
-    isPublic: integer("is_public", { mode: "boolean" }).notNull().default(true),
+    isPublic: boolean("is_public").notNull().default(true),
     /** Presensi QR per program kerja (pengganti presensi per event). */
     attendanceCode: text("attendance_code"),
-    attendanceOpen: integer("attendance_open", { mode: "boolean" }).notNull().default(false),
+    attendanceOpen: boolean("attendance_open").notNull().default(false),
     /** bukti kehadiran yang wajib diisi peserta saat presensi */
-    attendanceRequireSignature: integer("attendance_require_signature", { mode: "boolean" }).notNull().default(true),
-    attendanceRequirePhoto: integer("attendance_require_photo", { mode: "boolean" }).notNull().default(true),
+    attendanceRequireSignature: boolean("attendance_require_signature").notNull().default(true),
+    attendanceRequirePhoto: boolean("attendance_require_photo").notNull().default(true),
     /** presensi otomatis tertutup setelah waktu ini (ms epoch); null = tanpa tutup otomatis */
     attendanceClosesAt: integer("attendance_closes_at"),
     /** true = hanya NIM yang ada di daftar peserta yang boleh presensi */
-    attendanceRegisteredOnly: integer("attendance_registered_only", { mode: "boolean" }).notNull().default(false),
+    attendanceRegisteredOnly: boolean("attendance_registered_only").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -264,7 +266,7 @@ export const programs = sqliteTable(
 );
 
 /** Daftar peserta terdaftar (opsional) per program → dasar hitung "belum hadir". */
-export const programParticipants = sqliteTable(
+export const programParticipants = pgTable(
   "program_participants",
   {
     id: id(),
@@ -279,7 +281,7 @@ export const programParticipants = sqliteTable(
   (t) => [index("program_participants_program_idx").on(t.programId)],
 );
 
-export const programAttendances = sqliteTable(
+export const programAttendances = pgTable(
   "program_attendances",
   {
     id: id(),
@@ -302,7 +304,7 @@ export const programAttendances = sqliteTable(
     photoMediaId: text("photo_media_id").references(() => media.id),
     /** jejak perangkat (user-agent) untuk audit bila ada kecurigaan titip absen */
     deviceInfo: text("device_info"),
-    checkedInAt: integer("checked_in_at", { mode: "timestamp" })
+    checkedInAt: timestamp("checked_in_at", { withTimezone: true })
       .notNull()
       .default(sql`(unixepoch())`),
   },
@@ -316,7 +318,7 @@ export const programAttendances = sqliteTable(
 // Catatan (2026-10): modul Event dinonaktifkan dan presensi dipindah ke Program Kerja
 // (programs.attendance* + program_participants + program_attendances). Tabel event,
 // event_participants, dan attendances dibiarkan (kosong) agar tidak perlu migrasi destruktif.
-export const events = sqliteTable(
+export const events = pgTable(
   "events",
   {
     id: id(),
@@ -339,10 +341,10 @@ export const events = sqliteTable(
     })
       .notNull()
       .default("upcoming"),
-    isPublic: integer("is_public", { mode: "boolean" }).notNull().default(true),
+    isPublic: boolean("is_public").notNull().default(true),
     /** Presensi QR */
     attendanceCode: text("attendance_code").unique(),
-    attendanceOpen: integer("attendance_open", { mode: "boolean" })
+    attendanceOpen: boolean("attendance_open")
       .notNull()
       .default(false),
     createdAt: createdAt(),
@@ -355,7 +357,7 @@ export const events = sqliteTable(
 );
 
 /** Daftar peserta terdaftar (opsional) → dasar hitung "tidak hadir". */
-export const eventParticipants = sqliteTable(
+export const eventParticipants = pgTable(
   "event_participants",
   {
     id: id(),
@@ -370,7 +372,7 @@ export const eventParticipants = sqliteTable(
   (t) => [index("event_participants_event_idx").on(t.eventId)],
 );
 
-export const attendances = sqliteTable(
+export const attendances = pgTable(
   "attendances",
   {
     id: id(),
@@ -388,7 +390,7 @@ export const attendances = sqliteTable(
     studyProgram: text("study_program"),
     cohort: text("cohort"),
     note: text("note"),
-    checkedInAt: integer("checked_in_at", { mode: "timestamp" })
+    checkedInAt: timestamp("checked_in_at", { withTimezone: true })
       .notNull()
       .default(sql`(unixepoch())`),
   },
@@ -399,7 +401,7 @@ export const attendances = sqliteTable(
 );
 
 // ------------------------------------------------ ARSIP, DOKUMEN, DOKUMENTASI
-export const archiveCategories = sqliteTable("archive_categories", {
+export const archiveCategories = pgTable("archive_categories", {
   id: id(),
   name: text("name").notNull().unique(),
   slug: text("slug").notNull().unique(),
@@ -407,7 +409,7 @@ export const archiveCategories = sqliteTable("archive_categories", {
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
-export const archiveEntries = sqliteTable(
+export const archiveEntries = pgTable(
   "archive_entries",
   {
     id: id(),
@@ -422,7 +424,7 @@ export const archiveEntries = sqliteTable(
     /** tautan opsional ke entitas lain */
     programId: text("program_id").references(() => programs.id),
     eventId: text("event_id").references(() => events.id),
-    isPublic: integer("is_public", { mode: "boolean" }).notNull().default(true),
+    isPublic: boolean("is_public").notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -432,7 +434,7 @@ export const archiveEntries = sqliteTable(
   ],
 );
 
-export const documents = sqliteTable(
+export const documents = pgTable(
   "documents",
   {
     id: id(),
@@ -456,7 +458,7 @@ export const documents = sqliteTable(
   (t) => [index("documents_period_idx").on(t.periodId)],
 );
 
-export const galleryItems = sqliteTable(
+export const galleryItems = pgTable(
   "gallery_items",
   {
     id: id(),
@@ -470,14 +472,14 @@ export const galleryItems = sqliteTable(
       .references(() => media.id),
     title: text("title"),
     caption: text("caption"),
-    isPublic: integer("is_public", { mode: "boolean" }).notNull().default(true),
+    isPublic: boolean("is_public").notNull().default(true),
     createdAt: createdAt(),
   },
   (t) => [index("gallery_period_idx").on(t.periodId)],
 );
 
 // ------------------------------------------------------- RIWAYAT KETUA UMUM
-export const leadershipHistory = sqliteTable("leadership_history", {
+export const leadershipHistory = pgTable("leadership_history", {
   id: id(),
   /** satu ketua utama per periode */
   periodId: text("period_id")
@@ -492,14 +494,14 @@ export const leadershipHistory = sqliteTable("leadership_history", {
   periodInfo: text("period_info"),
   achievements: text("achievements"),
   documentationUrl: text("documentation_url"),
-  isPublic: integer("is_public", { mode: "boolean" }).notNull().default(true),
+  isPublic: boolean("is_public").notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
 
 // ------------------------------------------------------------------- BERITA
 /** Kabar terbaru, prestasi, dan rekognisi anak IBKAMA. Tidak terikat periode (arsip berjalan terus). */
-export const news = sqliteTable(
+export const news = pgTable(
   "news",
   {
     id: id(),
@@ -515,7 +517,7 @@ export const news = sqliteTable(
     /** tanggal kejadian/terbit (yyyy-mm-dd) */
     date: text("date"),
     sourceUrl: text("source_url"),
-    isPublic: integer("is_public", { mode: "boolean" }).notNull().default(true),
+    isPublic: boolean("is_public").notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -527,7 +529,7 @@ export const news = sqliteTable(
  * Angka yang tampil di band "IBKAMA dalam angka" di beranda.
  * source = manual → pakai value/displayText; selain itu dihitung otomatis dari data.
  */
-export const highlights = sqliteTable("highlights", {
+export const highlights = pgTable("highlights", {
   id: id(),
   label: text("label").notNull(),
   source: text("source", { enum: ["manual", "anggota", "prestasi", "rekognisi", "berita", "program_selesai", "periode"] })
@@ -539,7 +541,7 @@ export const highlights = sqliteTable("highlights", {
   /** akhiran, mis. "+" atau "%" */
   suffix: text("suffix"),
   sortOrder: integer("sort_order").notNull().default(0),
-  isPublic: integer("is_public", { mode: "boolean" }).notNull().default(true),
+  isPublic: boolean("is_public").notNull().default(true),
   createdAt: createdAt(),
 });
 
@@ -548,7 +550,7 @@ export const highlights = sqliteTable("highlights", {
  * Foto/video pengganti untuk slot tetap di halaman publik (video pembuka, logo koin, foto profil, …).
  * Kunci slot didefinisikan di src/content/site-media.ts. Tidak ada baris = pakai berkas bawaan di /public.
  */
-export const siteMedia = sqliteTable("site_media", {
+export const siteMedia = pgTable("site_media", {
   key: text("key").primaryKey(),
   mediaId: text("media_id").notNull().references(() => media.id),
   updatedBy: text("updated_by").references(() => users.id),
@@ -556,13 +558,13 @@ export const siteMedia = sqliteTable("site_media", {
 });
 
 // ---------------------------------------------------------------- INTEGRASI
-export const integrations = sqliteTable("integrations", {
+export const integrations = pgTable("integrations", {
   key: text("key").primaryKey(),
   label: text("label").notNull(),
   /** tautan/embed publik; BUKAN kredensial */
   url: text("url"),
   embedUrl: text("embed_url"),
-  enabled: integer("enabled", { mode: "boolean" }).notNull().default(false),
+  enabled: boolean("enabled").notNull().default(false),
   updatedAt: updatedAt(),
 });
 
