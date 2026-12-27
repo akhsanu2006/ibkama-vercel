@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, like, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { periodSlug } from "@/lib/period";
 import type { LookupKey, ResourceDef } from "@/lib/resources/types";
@@ -44,7 +44,7 @@ export async function listRows(def: ResourceDef, opts: { periodId?: string | nul
   const t = TABLES[def.table];
   const conds = [];
   if (def.periodScoped && opts.periodId) conds.push(eq(t.periodId, opts.periodId));
-  if (opts.q && def.searchColumn) conds.push(like(t[def.searchColumn], `%${opts.q.replace(/[%_]/g, "")}%`));
+  if (opts.q && def.searchColumn) conds.push(ilike(t[def.searchColumn], `%${opts.q.replace(/[%_]/g, "")}%`));
   const order = def.orderBy ? (def.orderBy.dir === "asc" ? asc(t[def.orderBy.column]) : desc(t[def.orderBy.column])) : undefined;
   const q = db.select().from(t).where(conds.length ? and(...conds) : undefined);
   return (order ? await q.orderBy(order) : await q) as Record<string, unknown>[];
@@ -108,7 +108,7 @@ export async function countSuperAdmins() {
 export async function listProgramsForAttendance(opts: { periodId?: string | null; q?: string }) {
   const conds = [];
   if (opts.periodId) conds.push(eq(schema.programs.periodId, opts.periodId));
-  if (opts.q) conds.push(like(schema.programs.name, `%${opts.q.replace(/[%_]/g, "")}%`));
+  if (opts.q) conds.push(ilike(schema.programs.name, `%${opts.q.replace(/[%_]/g, "")}%`));
   const rows = await db
     .select({
       id: schema.programs.id, name: schema.programs.name, startDate: schema.programs.startDate, status: schema.programs.status,

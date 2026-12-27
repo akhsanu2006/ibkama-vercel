@@ -30,9 +30,11 @@ const PENUH = "Terlalu banyak pengiriman. Coba lagi beberapa menit lagi.";
 /** Pesan umum untuk publik; detail teknis hanya ke log server (tanpa nama/NIM peserta). */
 function publicError(e: unknown, programId: string) {
   const m = e instanceof Error ? e.message : String(e);
-  // drizzle membungkus galat SQLite ("Failed query: …"); pesan UNIQUE ada di rantai `cause`
-  for (let c: unknown = e, i = 0; c && i < 5; c = (c as { cause?: unknown }).cause, i++)
+  // drizzle membungkus galat DB ("Failed query: …"); kode SQLSTATE (23505) & pesan UNIQUE ada di rantai `cause`
+  for (let c: unknown = e, i = 0; c && i < 5; c = (c as { cause?: unknown }).cause, i++) {
+    if ((c as { code?: unknown }).code === "23505") return SUDAH_HADIR;
     if (/UNIQUE constraint/i.test(c instanceof Error ? c.message : String(c))) return SUDAH_HADIR;
+  }
   console.error(`[presensi] gagal menyimpan kehadiran program=${programId}:`, m);
   return "Presensi gagal dicatat. Silakan coba lagi.";
 }
@@ -174,7 +176,7 @@ export async function checkIn(_prev: FormState, form: FormData): Promise<FormSta
         signature_media_id, photo_media_id, device_info)
       SELECT ${crypto.randomUUID()}, ${program.id}, ${program.periodId}, ${participant?.id ?? null}, ${parsed.data.name}, ${nim},
         ${parsed.data.studyProgram}, ${parsed.data.cohort}, ${signatureMediaId}, ${photoMediaId}, ${ua}
-      WHERE EXISTS (SELECT 1 FROM programs WHERE id = ${program.id} AND attendance_code = ${code} AND attendance_open = 1
+      WHERE EXISTS (SELECT 1 FROM programs WHERE id = ${program.id} AND attendance_code = ${code} AND attendance_open = true
         AND (attendance_closes_at IS NULL OR attendance_closes_at > ${Date.now()}))`);
     if (res.rowCount === 0) {
       await deleteMedia([signatureMediaId, photoMediaId]);

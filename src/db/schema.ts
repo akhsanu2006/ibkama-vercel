@@ -1,5 +1,5 @@
-import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   index,
   integer,
@@ -116,9 +116,9 @@ export const authAttempts = pgTable("auth_attempts", {
   key: text("key").primaryKey(),
   count: integer("count").notNull().default(0),
   /** awal jendela hitung (ms epoch) */
-  windowStart: integer("window_start").notNull(),
+  windowStart: bigint("window_start", { mode: "number" }).notNull(),
   /** terkunci sampai (ms epoch); null = tidak terkunci */
-  lockedUntil: integer("locked_until"),
+  lockedUntil: bigint("locked_until", { mode: "number" }),
 });
 
 // --------------------------------------------------------------------- MEDIA
@@ -252,7 +252,7 @@ export const programs = pgTable(
     attendanceRequireSignature: boolean("attendance_require_signature").notNull().default(true),
     attendanceRequirePhoto: boolean("attendance_require_photo").notNull().default(true),
     /** presensi otomatis tertutup setelah waktu ini (ms epoch); null = tanpa tutup otomatis */
-    attendanceClosesAt: integer("attendance_closes_at"),
+    attendanceClosesAt: bigint("attendance_closes_at", { mode: "number" }),
     /** true = hanya NIM yang ada di daftar peserta yang boleh presensi */
     attendanceRegisteredOnly: boolean("attendance_registered_only").notNull().default(false),
     createdAt: createdAt(),
@@ -306,7 +306,7 @@ export const programAttendances = pgTable(
     deviceInfo: text("device_info"),
     checkedInAt: timestamp("checked_in_at", { withTimezone: true })
       .notNull()
-      .default(sql`(unixepoch())`),
+      .defaultNow(),
   },
   (t) => [
     index("program_attendances_program_idx").on(t.programId),
@@ -392,7 +392,7 @@ export const attendances = pgTable(
     note: text("note"),
     checkedInAt: timestamp("checked_in_at", { withTimezone: true })
       .notNull()
-      .default(sql`(unixepoch())`),
+      .defaultNow(),
   },
   (t) => [
     index("attendances_event_idx").on(t.eventId),

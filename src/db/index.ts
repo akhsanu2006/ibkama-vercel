@@ -4,22 +4,32 @@ import * as schema from "./schema";
 
 const databaseUrl = process.env.DATABASE_URL;
 
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL belum diatur");
-}
-
 const globalForDb = globalThis as unknown as {
   __ibkamaPool?: Pool;
 };
 
-const pool =
-  globalForDb.__ibkamaPool ??
-  new Pool({
-    connectionString: databaseUrl,
-    max: 10,
+function createPool(connectionString: string): Pool {
+  // Supabase direct/pooler connections require TLS; rejectUnauthorized: false matches Supavisor pooler certs on serverless.
+  const isSupabase = /supabase\.co|pooler\.supabase\.com/i.test(connectionString);
+  return new Pool({
+    connectionString,
+    // Keep pool small for Vercel serverless + Supabase pooler.
+    max: 5,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+    ...(isSupabase ? { ssl: { rejectUnauthorized: false } } : {}),
   });
+}
 
-if (process.env.NODE_ENV !== "production") {
+// Defer missing-DATABASE_URL error until query time so static builds do not crash at import.
+const missingPool = {
+  query: () => Promise.reject(new Error("DATABASE_URL belum diatur")),
+  connect: () => Promise.reject(new Error("DATABASE_URL belum diatur")),
+} as unknown as Pool;
+
+const pool = databaseUrl ? (globalForDb.__ibkamaPool ?? createPool(databaseUrl)) : missingPool;
+
+if (databaseUrl && process.env.NODE_ENV !== "production") {
   globalForDb.__ibkamaPool = pool;
 }
 
