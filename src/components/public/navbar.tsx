@@ -35,7 +35,7 @@ export function Navbar({ loggedIn }: { loggedIn: boolean }) {
         {/* Tidak ada tombol Login publik (pintu masuk disembunyikan di teks hak cipta footer).
             Tombol Dashboard hanya muncul bagi yang SUDAH login. */}
         {loggedIn && (
-          <Link href="/admin" className="rounded-full bg-green-800 px-5 py-3 text-[13px] font-semibold text-white shadow-soft transition hover:bg-green-900">
+          <Link href="/admin" className="rounded-full bg-green-800 px-4 py-2.5 text-[12px] font-semibold text-white shadow-soft transition hover:bg-green-900 sm:px-5 sm:py-3 sm:text-[13px]">
             Dashboard
           </Link>
         )}
@@ -46,7 +46,7 @@ export function Navbar({ loggedIn }: { loggedIn: boolean }) {
           aria-controls="menu-situs"
           onClick={() => setOpen((v) => !v)}
           className={clsx(
-            "grid size-12 place-items-center rounded-full shadow-soft ring-1 backdrop-blur-xl transition duration-300",
+            "grid size-11 place-items-center rounded-full shadow-soft ring-1 backdrop-blur-xl transition duration-300 sm:size-12",
             open ? "bg-green-900 text-white ring-green-900" : "bg-white/90 text-green-900 ring-black/5 hover:scale-105 hover:bg-white",
           )}
         >
@@ -57,7 +57,7 @@ export function Navbar({ loggedIn }: { loggedIn: boolean }) {
           id="menu-situs"
           aria-label="Navigasi utama"
           className={clsx(
-            "absolute right-0 top-full mt-3 w-72 origin-top-right rounded-3xl bg-white p-2 shadow-lift ring-1 ring-black/5 transition duration-200",
+            "absolute right-0 top-full mt-3 w-[calc(100vw-1.5rem)] max-w-72 origin-top-right rounded-3xl bg-white p-2 shadow-lift ring-1 ring-black/5 transition duration-200",
             open ? "visible scale-100 opacity-100" : "invisible scale-95 opacity-0",
           )}
         >

@@ -103,48 +103,86 @@ export function OrgChart({ ketua, inti, divisions }: { ketua: Person | null; int
   const n = divisions.length;
 
   return (
-    <div className="overflow-x-auto pb-4">
-      <div className="mx-auto min-w-[960px] max-w-6xl">
-        {/* tingkat 1 */}
-        <div className="flex justify-center"><NodeCard p={ketua} role="Ketua Umum" lead /></div>
-        <span aria-hidden className={`mx-auto block h-10 w-px ${LINE}`} />
-
-        {/* tingkat 2: cabang samping dari batang */}
-        <div className="grid grid-cols-[1fr_1px_1fr]">
-          <div className="flex flex-col items-end justify-center gap-6 py-2">
-            {left.map((p, i) => (
-              <div key={p?.id ?? `l${i}`} className="flex items-center">
-                <NodeCard p={p} role={roleOf(p, i === 0 ? "Sekretaris" : "Pengurus inti")} />
-                <span aria-hidden className={`h-px w-16 ${LINE}`} />
-              </div>
-            ))}
-          </div>
-          <span aria-hidden className={LINE} />
-          <div className="flex flex-col items-start justify-center gap-6 py-2">
-            {right.map((p, i) => (
-              <div key={p?.id ?? `r${i}`} className="flex items-center">
-                <span aria-hidden className={`h-px w-16 ${LINE}`} />
-                <NodeCard p={p} role={roleOf(p, i === 0 ? "Bendahara" : "Pengurus inti")} />
-              </div>
-            ))}
+    <div className="pt-4">
+      {/* Mobile & tablet: susunan vertikal rapi tanpa scroll horizontal */}
+      <div className="space-y-6 lg:hidden">
+        <div className="flex justify-center pt-3">
+          <div className="w-full max-w-[16rem] [&>div]:w-full">
+            <NodeCard p={ketua} role="Ketua Umum" lead />
           </div>
         </div>
 
-        {/* tingkat 3: divisi */}
+        <span aria-hidden className={`mx-auto block h-6 w-px ${LINE}`} />
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {[...left, ...right].map((p, i) => (
+            <div key={p?.id ?? `m${i}`} className="flex justify-center">
+              <div className="w-full max-w-[18rem] [&>div]:w-full">
+                <NodeCard
+                  p={p}
+                  role={roleOf(p, i === 0 ? "Sekretaris" : i === 1 ? "Bendahara" : "Pengurus inti")}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+
         {n > 0 && (
           <>
-            <span aria-hidden className={`mx-auto block h-10 w-px ${LINE}`} />
-            <div className="relative grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
-              {n > 1 && <span aria-hidden className={`absolute top-0 h-px ${LINE}`} style={{ left: `${50 / n}%`, right: `${50 / n}%` }} />}
+            <span aria-hidden className={`mx-auto block h-6 w-px ${LINE}`} />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {divisions.map((d) => (
-                <div key={d.id} className="flex flex-col px-3">
-                  <span aria-hidden className={`mx-auto block h-8 w-px ${LINE}`} />
-                  <DivisionBox d={d} />
-                </div>
+                <DivisionBox key={d.id} d={d} />
               ))}
             </div>
           </>
         )}
+      </div>
+
+      {/* Desktop: bagan pohon klasik dengan garis cabang & ruang atas cukup agar mahkota utuh */}
+      <div className="hidden overflow-x-auto pb-4 pt-6 lg:block">
+        <div className="mx-auto min-w-[960px] max-w-6xl">
+          {/* tingkat 1 */}
+          <div className="flex justify-center"><NodeCard p={ketua} role="Ketua Umum" lead /></div>
+          <span aria-hidden className={`mx-auto block h-10 w-px ${LINE}`} />
+
+          {/* tingkat 2: cabang samping dari batang */}
+          <div className="grid grid-cols-[1fr_1px_1fr]">
+            <div className="flex flex-col items-end justify-center gap-6 py-2">
+              {left.map((p, i) => (
+                <div key={p?.id ?? `l${i}`} className="flex items-center">
+                  <NodeCard p={p} role={roleOf(p, i === 0 ? "Sekretaris" : "Pengurus inti")} />
+                  <span aria-hidden className={`h-px w-16 ${LINE}`} />
+                </div>
+              ))}
+            </div>
+            <span aria-hidden className={LINE} />
+            <div className="flex flex-col items-start justify-center gap-6 py-2">
+              {right.map((p, i) => (
+                <div key={p?.id ?? `r${i}`} className="flex items-center">
+                  <span aria-hidden className={`h-px w-16 ${LINE}`} />
+                  <NodeCard p={p} role={roleOf(p, i === 0 ? "Bendahara" : "Pengurus inti")} />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* tingkat 3: divisi */}
+          {n > 0 && (
+            <>
+              <span aria-hidden className={`mx-auto block h-10 w-px ${LINE}`} />
+              <div className="relative grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+                {n > 1 && <span aria-hidden className={`absolute top-0 h-px ${LINE}`} style={{ left: `${50 / n}%`, right: `${50 / n}%` }} />}
+                {divisions.map((d) => (
+                  <div key={d.id} className="flex flex-col px-3">
+                    <span aria-hidden className={`mx-auto block h-8 w-px ${LINE}`} />
+                    <DivisionBox d={d} />
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
