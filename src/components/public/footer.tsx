@@ -38,6 +38,7 @@ export function Footer({ org }: { org: Organization | null }) {
             {org?.instagramUrl && <li className="flex gap-3"><AtSign size={16} className="mt-0.5 shrink-0 text-gold" aria-hidden /><a className="hover:text-white" href={org.instagramUrl} target="_blank" rel="noopener noreferrer">{org.instagramHandle}</a></li>}
             {org?.waChannelUrl && <li className="flex gap-3"><Radio size={16} className="mt-0.5 shrink-0 text-gold" aria-hidden /><a className="hover:text-white" href={org.waChannelUrl} target="_blank" rel="noopener noreferrer">WhatsApp Channel · {org.waChannelName}</a></li>}
           </ul>
+          <p className="mt-4 text-xs text-white/50">created by @akhsan.ptr</p>
         </div>
       </div>
       <div className="border-t border-white/10 px-6 py-6 text-center text-xs text-white/50">
