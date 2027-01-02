@@ -22,9 +22,7 @@ const DOC_MIME: Record<string, string> = {
   "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
   "text/plain": ".txt",
 };
-const VIDEO_MIME: Record<string, string> = { "video/mp4": ".mp4", "video/webm": ".webm" };
 const MAX_IMAGE = 8 * 1024 * 1024;
-export const MAX_VIDEO = 50 * 1024 * 1024;
 const MAX_DOC = 25 * 1024 * 1024;
 
 /** Galat yang pesannya aman ditampilkan ke pengguna (validasi unggahan). Galat lain tidak boleh bocor ke UI. */
@@ -47,14 +45,12 @@ function matchesSignature(mime: string, b: Buffer): boolean {
     case "application/msword": case "application/vnd.ms-excel": case "application/vnd.ms-powerpoint":
       return at(0, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
     case "text/plain": return !b.subarray(0, 8192).includes(0);
-    case "video/mp4": return ["ftyp", "moov", "mdat", "free", "wide", "skip"].some((t) => ascii(4, t));
-    case "video/webm": return at(0, [0x1a, 0x45, 0xdf, 0xa3]);
     default: return false;
   }
 }
 
 export type UploadMeta = {
-  kind: "image" | "document" | "video";
+  kind: "image" | "document";
   periodId?: string | null;
   visibility?: "public" | "private";
   ownerType?: string;
@@ -62,15 +58,14 @@ export type UploadMeta = {
   uploadedBy?: string;
 };
 
-/** Simpan file + catat metadata. Tipe & ukuran divalidasi di server. */
+/** Simpan file + catat metadata. Tipe & ukuran divalidasi di server (tanpa video). */
 export async function saveUpload(file: File, meta: UploadMeta) {
-  const table = meta.kind === "image" ? IMAGE_MIME : meta.kind === "video" ? VIDEO_MIME : DOC_MIME;
+  const table = meta.kind === "image" ? IMAGE_MIME : DOC_MIME;
   const ext = table[file.type];
   if (!ext) throw new UploadError(
     meta.kind === "image" ? "Format gambar harus JPG, PNG, WebP, atau GIF."
-    : meta.kind === "video" ? "Format video harus MP4 atau WebM."
     : "Format dokumen tidak didukung (PDF, Word, Excel, PowerPoint, teks).");
-  const max = meta.kind === "image" ? MAX_IMAGE : meta.kind === "video" ? MAX_VIDEO : MAX_DOC;
+  const max = meta.kind === "image" ? MAX_IMAGE : MAX_DOC;
   if (file.size > max) throw new UploadError(`Ukuran file terlalu besar (maks ${max / 1024 / 1024} MB).`);
   const bytes = Buffer.from(await file.arrayBuffer());
   if (!matchesSignature(file.type, bytes)) throw new UploadError("Isi berkas tidak sesuai dengan tipe yang dinyatakan. Unggah berkas asli (bukan hasil ganti nama).");

@@ -1,21 +1,10 @@
 /**
- * Konfigurasi tiga animasi sinematik berbasis scroll.
- *
- * CARA MEMASANG VIDEO FINAL (tanpa mengubah kode lain):
- *  1. Taruh berkas di public/cinematic/video/ dengan nama di bawah.
- *  2. Selesai. Komponen mendeteksi berkas otomatis; bila belum ada, tampil poster.
- *
- * Spesifikasi video: 16:9, MP4 H.264, tanpa audio, 24–30 fps, 6–10 detik,
- * keyframe rapat agar scrubbing mulus, contoh:
- *   ffmpeg -i in.mp4 -an -vf scale=1920:-2 -c:v libx264 -crf 24 -g 2 -movflags +faststart out.mp4
+ * Konfigurasi tiga bagian foto berbasis scroll (mode foto saja, tanpa video agar ringan di Vercel).
  */
 export type Caption = { from: number; to: number; title: string; text?: string };
 
 export type CinematicConfig = {
   id: string;
-  /** null = belum tersedia → mode poster */
-  src: string;
-  mobileSrc?: string;
   poster: string;
   alt: string;
   /** tinggi track scroll (vh); makin besar = makin lambat */
@@ -24,25 +13,16 @@ export type CinematicConfig = {
   whiteFrom: number;
   posterMotion: "push-in" | "hold";
   captions: Caption[];
-  /**
-   * true = video berjalan sendiri (autoplay + loop), progres scroll hanya
-   * menggerakkan caption/zoom poster/transisi putih — bukan currentTime video.
-   * false/undefined (default) = video di-scrub penuh mengikuti scroll, seperti dua sinematik lain.
-   */
-  autoplay?: boolean;
 };
 
 export const CINEMATIC: Record<"opening" | "hero" | "knowledge", CinematicConfig> = {
   opening: {
     id: "opening",
-    src: "/cinematic/video/01-umy-to-ibkama.mp4",
-    mobileSrc: "/cinematic/video/01-umy-to-ibkama-mobile.mp4",
     poster: "/cinematic/umy-poster.jpg",
     alt: "Tampak depan Universitas Muhammadiyah Yogyakarta",
-    heightVh: 380,
+    heightVh: 260,
     whiteFrom: 0.62,
     posterMotion: "push-in",
-    autoplay: true,
     captions: [
       { from: 0, to: 0.3, title: "Universitas Muhammadiyah Yogyakarta", text: "Dari sinilah cerita kami bermula." },
       { from: 0.32, to: 0.62, title: "Bersahaja, Berkarya, Berjaya", text: "Wadah kader penerima Beasiswa Muhammadiyah." },
@@ -50,11 +30,9 @@ export const CINEMATIC: Record<"opening" | "hero" | "knowledge", CinematicConfig
   },
   hero: {
     id: "hero",
-    src: "/cinematic/video/02-hero-laptop.mp4",
-    mobileSrc: "/cinematic/video/02-hero-laptop-mobile.mp4",
     poster: "/cinematic/hero-reference.jpg",
     alt: "Anggota IBKAMA mengenakan korsa hijau olive",
-    heightVh: 380,
+    heightVh: 260,
     whiteFrom: 0.7,
     posterMotion: "push-in",
     captions: [
@@ -64,11 +42,9 @@ export const CINEMATIC: Record<"opening" | "hero" | "knowledge", CinematicConfig
   },
   knowledge: {
     id: "knowledge",
-    src: "/cinematic/video/03-knowledge-orbit.mp4",
-    mobileSrc: "/cinematic/video/03-knowledge-orbit-mobile.mp4",
     poster: "/cinematic/knowledge-poster.jpg",
     alt: "Anggota IBKAMA belajar dengan laptop, dikelilingi berbagai bidang ilmu",
-    heightVh: 420,
+    heightVh: 260,
     whiteFrom: 2, // tidak memutih: berakhir tenang lalu section final muncul
     posterMotion: "hold",
     captions: [

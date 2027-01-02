@@ -6,7 +6,7 @@ import { requirePagePermission } from "@/lib/auth/dal";
 import { can } from "@/lib/permissions";
 import { getSiteMedia } from "@/lib/queries/site-media";
 
-export const metadata: Metadata = { title: "Foto & Video Situs" };
+export const metadata: Metadata = { title: "Foto Situs" };
 export const dynamic = "force-dynamic";
 
 export default async function SiteMediaPage() {
@@ -17,7 +17,7 @@ export default async function SiteMediaPage() {
 
   return (
     <div>
-      <AdminPageHeader title="Foto & Video Situs" description="Ganti foto dan video yang tampil di halaman publik. Perubahan langsung terlihat di website; berkas bawaan tetap tersimpan sehingga selalu bisa dikembalikan." />
+      <AdminPageHeader title="Foto Situs" description="Ganti foto yang tampil di halaman publik. Perubahan langsung terlihat di website; berkas bawaan tetap tersimpan sehingga selalu bisa dikembalikan. (Media situs hanya mendukung foto.)" />
       <div className="space-y-12">
         {pages.map((page) => (
           <section key={page}>

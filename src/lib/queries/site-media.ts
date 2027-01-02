@@ -18,19 +18,13 @@ export const getSiteMedia = cache(async () => {
 });
 
 /**
- * Konfigurasi sinematik dengan media pengganti. Video pengganti dipakai juga untuk layar kecil
- * (HP kini menampilkan versi desktop, jadi varian mobile bawaan hanya dipakai selama belum diganti).
+ * Konfigurasi foto scroll-driven dengan media pengganti (tanpa video).
  */
 export async function cinematicWithSiteMedia(): Promise<typeof CINEMATIC> {
   const m = await getSiteMedia();
   const apply = (cfg: CinematicConfig, id: "opening" | "hero" | "knowledge"): CinematicConfig => {
-    const video = m[`${id}.video`], poster = m[`${id}.poster`];
-    return {
-      ...cfg,
-      src: video?.url ?? cfg.src,
-      mobileSrc: video?.custom ? video.url ?? undefined : cfg.mobileSrc,
-      poster: poster?.url ?? cfg.poster,
-    };
+    const poster = m[`${id}.poster`];
+    return { ...cfg, poster: poster?.url ?? cfg.poster };
   };
   return { opening: apply(CINEMATIC.opening, "opening"), hero: apply(CINEMATIC.hero, "hero"), knowledge: apply(CINEMATIC.knowledge, "knowledge") };
 }

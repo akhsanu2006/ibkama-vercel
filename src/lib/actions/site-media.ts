@@ -11,17 +11,17 @@ export type SiteMediaState = { ok?: string; error?: string } | undefined;
 
 const after = () => revalidatePath("/", "layout");
 
-/** Ganti foto/video sebuah slot halaman publik. Media pengganti lama ikut dihapus agar penyimpanan tidak menumpuk. */
+/** Ganti foto sebuah slot halaman publik (hanya foto, tanpa video). Media pengganti lama ikut dihapus agar penyimpanan tidak menumpuk. */
 export async function replaceSiteMedia(key: string, _prev: SiteMediaState, form: FormData): Promise<SiteMediaState> {
   const user = await assertPermission("site_media", "update");
   const slot = slotByKey(key);
   if (!slot) return { error: "Slot media tidak dikenal." };
   const file = form.get("file");
-  if (!(file instanceof File) || file.size === 0) return { error: slot.kind === "video" ? "Pilih berkas video terlebih dahulu." : "Pilih berkas foto terlebih dahulu." };
+  if (!(file instanceof File) || file.size === 0) return { error: "Pilih berkas foto terlebih dahulu." };
 
   let mediaId: string;
   try {
-    mediaId = await saveUpload(file, { kind: slot.kind, visibility: "public", ownerType: "site_media", ownerId: key, uploadedBy: user.id });
+    mediaId = await saveUpload(file, { kind: "image", visibility: "public", ownerType: "site_media", ownerId: key, uploadedBy: user.id });
   } catch (e) {
     return { error: e instanceof UploadError ? e.message : "Gagal mengunggah berkas." };
   }
@@ -30,7 +30,7 @@ export async function replaceSiteMedia(key: string, _prev: SiteMediaState, form:
     .onConflictDoUpdate({ target: schema.siteMedia.key, set: { mediaId, updatedBy: user.id, updatedAt: new Date() } });
   if (old) await deleteMedia([old.mediaId]);
   after();
-  return { ok: `${slot.kind === "video" ? "Video" : "Foto"} berhasil diganti.` };
+  return { ok: "Foto berhasil diganti." };
 }
 
 /** Kembalikan slot ke berkas bawaan (menghapus media pengganti). */

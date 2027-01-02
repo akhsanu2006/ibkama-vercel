@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { CinematicConfig } from "@/content/cinematic";
 
 /**
@@ -24,26 +24,8 @@ import type { CinematicConfig } from "@/content/cinematic";
 export function ScrollVideo({ cfg }: { cfg: CinematicConfig }) {
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [videoSrc, setVideoSrc] = useState<string | null>(null);
-  const [ready, setReady] = useState(false);
 
-  // 1) Pilih sumber: video hanya jika ada, layar lebar, dan pengguna tak menolak gerak.
-  useEffect(() => {
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const small = matchMedia("(max-width: 767px)").matches;
-    const conn = (navigator as unknown as { connection?: { saveData?: boolean } }).connection;
-    if (reduce || conn?.saveData) return;
-    const candidate = small ? cfg.mobileSrc : cfg.src;
-    if (!candidate) return;
-    let cancelled = false;
-    fetch(candidate, { method: "HEAD" })
-      .then((r) => { if (!cancelled && r.ok && (r.headers.get("content-type") ?? "").includes("video")) setVideoSrc(candidate); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [cfg.src, cfg.mobileSrc]);
-
-  // 2) Hubungkan scroll → progres.
+  // Hubungkan scroll → progres (zoom halus foto, caption, transisi putih).
   useEffect(() => {
     const el = root.current, st = stage.current;
     if (!el || !st) return;
@@ -57,18 +39,8 @@ export function ScrollVideo({ cfg }: { cfg: CinematicConfig }) {
       if (disposed) return;
       gsap.registerPlugin(ScrollTrigger);
 
-      const video = videoRef.current;
-      if (cfg.autoplay && video) video.play().catch(() => {}); // jaga-jaga: atribut autoplay kadang tak cukup untuk <video> yang di-mount async
       const captions = Array.from(st.querySelectorAll<HTMLElement>("[data-cap]"));
       let target = 0, shown = 0, raf = 0;
-      let wasAtTop = true; // halaman dimulai di atas; hindari replay langsung saat mount
-
-      const maybeReplay = (p: number) => {
-        if (!cfg.autoplay || !video) return;
-        const atTop = p <= 0.001;
-        if (atTop && !wasAtTop) { video.currentTime = 0; video.play().catch(() => {}); }
-        wasAtTop = atTop;
-      };
 
       const apply = (p: number) => {
         st.style.setProperty("--p", p.toFixed(4));
@@ -86,8 +58,6 @@ export function ScrollVideo({ cfg }: { cfg: CinematicConfig }) {
         shown += (target - shown) * 0.14; // lerp: gerak halus, tanpa loncat
         if (Math.abs(target - shown) < 0.0004) shown = target;
         apply(shown);
-        if (!cfg.autoplay && video && video.duration && Math.abs(video.currentTime - shown * video.duration) > 1 / 60)
-          video.currentTime = shown * video.duration;
         raf = requestAnimationFrame(tick);
       };
       raf = requestAnimationFrame(tick);
@@ -96,14 +66,14 @@ export function ScrollVideo({ cfg }: { cfg: CinematicConfig }) {
       const hp = !!el.closest('[data-perangkat="hp"]');
       const trigger = ScrollTrigger.create({
         trigger: el, start: hp ? "top bottom" : "top top", end: hp ? "bottom top" : "bottom bottom",
-        onUpdate: (self) => { target = self.progress; maybeReplay(target); },
+        onUpdate: (self) => { target = self.progress; },
       });
       target = shown = trigger.progress; apply(shown);
       kill = () => { cancelAnimationFrame(raf); trigger.kill(); };
     })();
 
     return () => { disposed = true; kill(); };
-  }, [cfg.whiteFrom, videoSrc]);
+  }, [cfg.whiteFrom]);
 
   return (
     <section
@@ -115,7 +85,6 @@ export function ScrollVideo({ cfg }: { cfg: CinematicConfig }) {
       className="relative bg-white"
     >
       <div ref={stage} className="sticky top-0 h-[var(--layar)] w-full overflow-hidden bg-green-950" style={{ ["--p" as string]: 0, ["--white" as string]: 0 }}>
-        {/* Poster (selalu ada: fallback + frame awal sebelum video siap) */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={cfg.poster}
@@ -125,21 +94,9 @@ export function ScrollVideo({ cfg }: { cfg: CinematicConfig }) {
           style={{
             transform: cfg.posterMotion === "push-in" ? "scale(calc(1 + var(--p) * 0.22))" : "scale(1.02)",
             filter: cfg.posterMotion === "push-in" ? "blur(calc(var(--white) * 10px))" : undefined,
-            opacity: videoSrc && ready ? 0 : 1,
-            transition: "opacity .4s",
             objectPosition: cfg.id === "opening" ? "50% 60%" : "50% 30%",
           }}
         />
-        {videoSrc && (
-          <video
-            ref={videoRef}
-            src={videoSrc}
-            muted playsInline preload="auto" aria-hidden
-            autoPlay={cfg.autoplay || undefined}
-            onLoadedMetadata={() => setReady(true)}
-            className="absolute inset-0 size-full object-cover"
-          />
-        )}
 
         {/* lapisan tinta agar teks selalu terbaca */}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-green-950/70 via-green-950/10 to-green-950/30" />
