@@ -13,15 +13,15 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Reveal } from "@/components/ui/reveal";
 import { SectionHeader } from "@/components/ui/section-header";
 import { getActivePeriod, getOrganization, homeSummary, listHighlights, listPublicNews } from "@/lib/queries/public";
-import { cinematicWithSiteMedia } from "@/lib/queries/site-media";
+import { cinematicWithSiteMedia, getSiteMedia } from "@/lib/queries/site-media";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const [org, period] = await Promise.all([getOrganization(), getActivePeriod()]);
   // foto bisa diganti dari dashboard → Foto Situs
-  const [{ programs, memberCount, leadership }, highlights, news, CINEMATIC] = await Promise.all([
-    homeSummary(period?.id ?? null), listHighlights(), listPublicNews({ limit: 3 }), cinematicWithSiteMedia(),
+  const [{ programs, memberCount, leadership }, highlights, news, CINEMATIC, siteMedia] = await Promise.all([
+    homeSummary(period?.id ?? null), listHighlights(), listPublicNews({ limit: 3 }), cinematicWithSiteMedia(), getSiteMedia(),
   ]);
 
   return (
@@ -30,7 +30,7 @@ export default async function HomePage() {
       <ScrollVideo cfg={CINEMATIC.opening} />
 
       {/* 02 — Identitas */}
-      <LogoScrollSection>
+      <LogoScrollSection logoSrc={siteMedia["logo.image"].url ?? undefined}>
         <p className="mb-5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-brown-600">
           <span className="h-px w-6 bg-gold" aria-hidden />Ikatan Beasiswa Kader Muhammadiyah
         </p>
